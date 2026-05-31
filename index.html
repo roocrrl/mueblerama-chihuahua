@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Mueblerama de Chihuahua — Muebles de diseño premium. Calidad, elegancia y equilibrio para tu hogar." />
+  <title>Mueblerama de Chihuahua</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            negro:  '#0F0F0F',
+            blanco: '#F5F5F3',
+            beige:  '#D6CFC4',
+            piedra: '#8A8A8A',
+            dorado: '#C2A572',
+          },
+          fontFamily: {
+            serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+            sans:  ['"DM Sans"', 'system-ui', 'sans-serif'],
+          },
+          letterSpacing: {
+            widest2: '0.25em',
+          },
+          animation: {
+            'fade-up':   'fadeUp 0.9s cubic-bezier(0.16,1,0.3,1) both',
+            'fade-in':   'fadeIn 1.2s cubic-bezier(0.16,1,0.3,1) both',
+            'line-grow': 'lineGrow 1.4s cubic-bezier(0.16,1,0.3,1) both',
+            'float':     'float 6s ease-in-out infinite',
+            'marquee':   'marquee 28s linear infinite',
+          },
+          keyframes: {
+            fadeUp:   { from:{ opacity:'0', transform:'translateY(32px)' }, to:{ opacity:'1', transform:'translateY(0)' } },
+            fadeIn:   { from:{ opacity:'0' }, to:{ opacity:'1' } },
+            lineGrow: { from:{ scaleX:'0' }, to:{ scaleX:'1' } },
+            float:    { '0%,100%':{ transform:'translateY(0)' }, '50%':{ transform:'translateY(-12px)' } },
+            marquee:  { from:{ transform:'translateX(0)' }, to:{ transform:'translateX(-50%)' } },
+          },
+        }
+      }
+    }
+  </script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap" />
+  <!-- GSAP + ScrollTrigger (CDN — cargado en el navegador del usuario) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
+  <!-- Socket.io cliente -->
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    /* ============================================================
+       Tokens y resets base
+    ============================================================ */
+    :root {
+      --negro:  #0F0F0F;
+      --blanco: #F5F5F3;
+      --beige:  #D6CFC4;
+      --piedra: #8A8A8A;
+      --dorado: #C2A572;
+    }
+    ::selection { background: var(--dorado); color: var(--negro); }
+    :focus-visible {
+      outline: 2px solid var(--dorado);
+      outline-offset: 3px;
+      border-radius: 4px;
+    }
+    /* ============================================================
+       Splash / loader
+    ============================================================ */
+    #splash {
+      position: fixed; inset: 0; z-index: 1000;
+      background: var(--negro);
+      display: flex; align-items: center; justify-content: center;
+      transition: opacity 0.8s cubic-bezier(0.16,1,0.3,1), visibility 0.8s;
+    }
+    #splash.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .splash-text {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(1.5rem, 4vw, 2.8rem);
+      color: var(--blanco);
+      letter-spacing: 0.18em;
+      opacity: 0;
+      animation: fadeUp 1s 0.3s cubic-bezier(0.16,1,0.3,1) forwards;
+    }
+    .splash-line {
+      width: 60px; height: 1px;
+      background: var(--dorado);
+      margin: 1rem auto 0;
+      transform-origin: left;
+      transform: scaleX(0);
+      animation: lineGrow 1.2s 0.6s cubic-bezier(0.16,1,0.3,1) forwards;
+    }
+    /* ============================================================
+       Nav glassmorphism
+    ============================================================ */
+    #nav {
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      background: rgba(15,15,15,0.72);
+      border-bottom: 1px solid rgba(194,165,114,0.12);
+      transition: background 0.4s;
+    }
+    /* ============================================================
+       Hero
+    ============================================================ */
+    .hero-bg {
+      background:
+        radial-gradient(ellipse 70% 60% at 80% 20%, rgba(194,165,114,0.08) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 50% at 10% 80%, rgba(214,207,196,0.06) 0%, transparent 55%),
+        var(--negro);
+    }
+    .hero-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(3rem, 8vw, 7.5rem);
+      font-weight: 300;
+      line-height: 1.0;
+      letter-spacing: -0.01em;
+      color: var(--blanco);
+    }
+    .hero-title em {
+      font-style: italic;
+      color: var(--dorado);
+    }
+    /* ============================================================
+       Reveal animations (GSAP targets)
+    ============================================================ */
+    .reveal {
+      opacity: 0;
+      transform: translateY(40px);
+    }
+    .reveal.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 0.9s cubic-bezier(0.16,1,0.3,1), transform 0.9s cubic-bezier(0.16,1,0.3,1);
+    }
+    /* ============================================================
+       Productos — card hover tilt
+    ============================================================ */
+    .product-card {
+      transform-style: preserve-3d;
+      transition: transform 0.6s cubic-bezier(0.16,1,0.3,1), box-shadow 0.6s;
+    }
+    .product-card:hover {
+      transform: translateY(-8px) rotate3d(0.5,-0.5,0,3deg);
+      box-shadow: 0 32px 64px rgba(0,0,0,0.45);
+    }
+    .product-card .card-img {
+      transition: transform 0.9s cubic-bezier(0.16,1,0.3,1);
+      overflow: hidden;
+    }
+    .product-card:hover .card-img img {
+      transform: scale(1.06);
+    }
+    .card-img img {
+      transition: transform 0.9s cubic-bezier(0.16,1,0.3,1);
+    }
+    /* ============================================================
+       Línea dorada decorativa
+    ============================================================ */
+    .gold-rule {
+      display: block;
+      width: 48px; height: 1px;
+      background: var(--dorado);
+    }
+    /* ============================================================
+       Marquee (ticker)
+    ============================================================ */
+    .marquee-track {
+      display: flex;
+      width: max-content;
+      animation: marquee 28s linear infinite;
+    }
+    .marquee-track:hover { animation-play-state: paused; }
+    /* ============================================================
+       Parallax hero image
+    ============================================================ */
+    .hero-img-wrap {
+      overflow: hidden;
+    }
+    .hero-img-wrap img {
+      transform: scale(1.12);
+      transition: transform 0.1s;
+      will-change: transform;
+    }
+    /* ============================================================
+       Cursor personalizado (solo desktop)
+    ============================================================ */
+    @media (hover: hover) and (pointer: fine) {
+      body { cursor: none; }
+      #cursor {
+        position: fixed; top: 0; left: 0;
+        width: 10px; height: 10px;
+        background: var(--dorado);
+        border-radius: 50%;
+        pointer-events: none;
+        z-index: 9999;
+        transform: translate(-50%, -50%);
+        transition: width 0.3s, height 0.3s, background 0.3s;
+        mix-blend-mode: normal;
+      }
+      #cursor-ring {
+        position: fixed; top: 0; left: 0;
+        width: 36px; height: 36px;
+        border: 1px solid rgba(194,165,114,0.5);
+        border-radius: 50%;
+        pointer-events: none;
+        z-index: 9998;
+        transform: translate(-50%, -50%);
+        transition: transform 0.15s cubic-bezier(0.16,1,0.3,1), width 0.4s, height 0.4s, opacity 0.3s;
+      }
+      body:hover #cursor { opacity: 1; }
+      a:hover ~ #cursor, button:hover ~ #cursor { width: 20px; height: 20px; }
+    }
+    /* ============================================================
+       CTA Button
+    ============================================================ */
+    .btn-dorado {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 1rem 2.25rem;
+      background: transparent;
+      border: 1px solid var(--dorado);
+      color: var(--dorado);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.75rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      cursor: pointer;
+      overflow: hidden;
+      transition: color 0.4s;
+    }
+    .btn-dorado::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: var(--dorado);
+      transform: scaleX(0);
+      transform-origin: right;
+      transition: transform 0.5s cubic-bezier(0.16,1,0.3,1);
+      z-index: 0;
+    }
+    .btn-dorado:hover::before { transform: scaleX(1); transform-origin: left; }
+    .btn-dorado:hover { color: var(--negro); }
+    .btn-dorado span { position: relative; z-index: 1; }
+    .btn-claro {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 1rem 2.25rem;
+      background: var(--blanco);
+      color: var(--negro);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.75rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background 0.4s, color 0.4s;
+    }
+    .btn-claro:hover { background: var(--beige); }
+    /* ============================================================
+       Testimonios
+    ============================================================ */
+    .testimonial-card {
+      border-left: 1px solid var(--dorado);
+    }
+    /* ============================================================
+       Grain overlay (textura sutil)
+    ============================================================ */
+    .grain::after {
+      content: '';
+      position: absolute; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 1;
+      border-radius: inherit;
+    }
+    /* ============================================================
+       Número estadísticas
+    ============================================================ */
+    .stat-number {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(3rem, 6vw, 5.5rem);
+      font-weight: 300;
+      color: var(--dorado);
+      line-height: 1;
+    }
+    /* ============================================================
+       Sección de colecciones — layout asimétrico
+    ============================================================ */
+    .coleccion-grande { grid-row: span 2; }
+    /* ============================================================
+       Footer
+    ============================================================ */
+    .footer-line {
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--dorado), transparent);
+    }
+    /* ============================================================
+       Transición de página
+    ============================================================ */
+    @view-transition { navigation: auto; }
+
+    /* ============================================================
+       Chat Widget flotante
+    ============================================================ */
+    #chat-bubble {
+      position: fixed; bottom: 2rem; right: 2rem; z-index: 500;
+      width: 52px; height: 52px;
+      background: var(--dorado);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 8px 32px rgba(194,165,114,0.4);
+      transition: transform 0.3s cubic-bezier(0.16,1,0.3,1), box-shadow 0.3s;
+    }
+    #chat-bubble:hover {
+      transform: scale(1.1);
+      box-shadow: 0 12px 40px rgba(194,165,114,0.6);
+    }
+    #chat-bubble svg { width: 22px; height: 22px; fill: var(--negro); }
+    #chat-bubble .chat-badge {
+      position: absolute; top: -4px; right: -4px;
+      width: 18px; height: 18px;
+      background: #e74c3c;
+      border-radius: 50%;
+      font-size: 10px;
+      color: #fff;
+      display: none;
+      align-items: center; justify-content: center;
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 500;
+    }
+    #chat-bubble .chat-badge.visible { display: flex; }
+
+    #chat-panel {
+      position: fixed; bottom: 6rem; right: 2rem; z-index: 499;
+      width: 340px; max-height: 480px;
+      background: #111;
+      border: 1px solid rgba(194,165,114,0.25);
+      display: flex; flex-direction: column;
+      transform: scale(0.9) translateY(20px);
+      transform-origin: bottom right;
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.35s cubic-bezier(0.16,1,0.3,1), opacity 0.35s;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.6);
+    }
+    #chat-panel.open {
+      transform: scale(1) translateY(0);
+      opacity: 1;
+      pointer-events: all;
+    }
+    @media (max-width: 400px) {
+      #chat-panel { width: calc(100vw - 2rem); right: 1rem; bottom: 5rem; }
+    }
+    .chat-header {
+      display: flex; align-items: center; gap: 10px;
+      padding: 14px 16px;
+      border-bottom: 1px solid rgba(194,165,114,0.15);
+      background: rgba(194,165,114,0.06);
+    }
+    .chat-header .chat-avatar {
+      width: 32px; height: 32px;
+      background: var(--dorado);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 14px;
+      color: var(--negro);
+      flex-shrink: 0;
+    }
+    .chat-header-text p:first-child {
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px; font-weight: 500;
+      color: var(--blanco);
+    }
+    .chat-header-text p:last-child {
+      font-family: 'DM Sans', sans-serif;
+      font-size: 11px; color: var(--piedra);
+    }
+    .chat-status-dot {
+      width: 8px; height: 8px;
+      background: #2ecc71;
+      border-radius: 50%;
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      scroll-behavior: smooth;
+    }
+    .chat-messages::-webkit-scrollbar { width: 4px; }
+    .chat-messages::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+    .chat-msg {
+      max-width: 80%;
+      padding: 9px 12px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+      border-radius: 2px;
+    }
+    .chat-msg.cliente {
+      background: rgba(194,165,114,0.15);
+      color: var(--blanco);
+      align-self: flex-end;
+      border-bottom-right-radius: 0;
+    }
+    .chat-msg.admin {
+      background: rgba(255,255,255,0.06);
+      color: var(--beige);
+      align-self: flex-start;
+      border-bottom-left-radius: 0;
+    }
+    .chat-msg .msg-time {
+      font-size: 10px;
+      color: var(--piedra);
+      margin-top: 4px;
+      text-align: right;
+    }
+    .chat-footer {
+      display: flex; gap: 8px;
+      padding: 10px 12px;
+      border-top: 1px solid rgba(194,165,114,0.15);
+    }
+    .chat-footer input {
+      flex: 1;
+      background: transparent;
+      border: 1px solid rgba(255,255,255,0.1);
+      color: var(--blanco);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      padding: 8px 12px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .chat-footer input:focus { border-color: var(--dorado); }
+    .chat-footer input::placeholder { color: var(--piedra); font-size: 12px; }
+    .chat-send-btn {
+      width: 36px; height: 36px;
+      background: var(--dorado);
+      border: none; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.2s;
+    }
+    .chat-send-btn:hover { background: #d4b584; }
+    .chat-send-btn svg { width: 16px; height: 16px; fill: var(--negro); }
+
+    /* Estado de "escribiendo..." */
+    .typing-indicator {
+      display: flex; gap: 4px; align-items: center;
+      padding: 8px 12px;
+      align-self: flex-start;
+    }
+    .typing-indicator span {
+      width: 6px; height: 6px;
+      background: var(--piedra);
+      border-radius: 50%;
+      animation: typingDot 1.2s ease-in-out infinite;
+    }
+    .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes typingDot {
+      0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+      30% { transform: translateY(-5px); opacity: 1; }
+    }
+  </style>
+</head>
+<body class="bg-negro text-blanco font-sans antialiased overflow-x-hidden">
+<!-- Skip link accesibilidad -->
+<a href="#main" class="sr-only focus:not-sr-only fixed top-4 left-4 z-[9999] bg-blanco text-negro px-4 py-2 rounded">
+  Ir al contenido principal
+</a>
+<!-- Cursor personalizado -->
+<div id="cursor" aria-hidden="true"></div>
+<div id="cursor-ring" aria-hidden="true"></div>
+<!-- ============================================================
+     SPLASH / LOADER
+============================================================ -->
+<div id="splash" role="status" aria-label="Cargando">
+  <div class="text-center">
+    <p class="splash-text tracking-widest2">MUEBLERAMA</p>
+    <div class="splash-line mx-auto"></div>
+  </div>
+</div>
+<!-- ============================================================
+     NAVEGACIÓN
+============================================================ -->
+<header id="nav" class="fixed top-0 left-0 right-0 z-50 px-6 md:px-12 py-5 flex items-center justify-between">
+  <a href="#" class="font-serif text-xl tracking-widest text-blanco hover:text-dorado transition-colors duration-300">
+    MUEBLERAMA
+  </a>
+  <!-- Nav desktop -->
+  <nav class="hidden md:flex items-center gap-10" aria-label="Navegación principal">
+    <a href="#colecciones" class="font-sans text-xs tracking-widest uppercase text-piedra hover:text-dorado transition-colors duration-300">Colecciones</a>
+    <a href="#nosotros"    class="font-sans text-xs tracking-widest uppercase text-piedra hover:text-dorado transition-colors duration-300">Nosotros</a>
+    <a href="#testimonios" class="font-sans text-xs tracking-widest uppercase text-piedra hover:text-dorado transition-colors duration-300">Testimonios</a>
+    <a href="#contacto"   class="btn-dorado text-xs"><span>Contacto</span></a>
+  </nav>
+  <!-- Hamburger mobile -->
+  <button id="menu-btn" class="md:hidden flex flex-col gap-1.5 p-2 focus:outline-none" aria-label="Abrir menú" aria-expanded="false" aria-controls="mobile-menu">
+    <span class="block w-6 h-px bg-blanco transition-all duration-300" id="bar1"></span>
+    <span class="block w-4 h-px bg-dorado transition-all duration-300" id="bar2"></span>
+    <span class="block w-6 h-px bg-blanco transition-all duration-300" id="bar3"></span>
+  </button>
+</header>
+<!-- Mobile menu -->
+<div id="mobile-menu" class="fixed inset-0 z-40 bg-negro flex flex-col items-center justify-center gap-10 translate-x-full transition-transform duration-700 cubic-bezier" aria-hidden="true">
+  <a href="#colecciones" class="mobile-link font-serif text-3xl italic text-blanco hover:text-dorado transition-colors">Colecciones</a>
+  <a href="#nosotros"    class="mobile-link font-serif text-3xl italic text-blanco hover:text-dorado transition-colors">Nosotros</a>
+  <a href="#testimonios" class="mobile-link font-serif text-3xl italic text-blanco hover:text-dorado transition-colors">Testimonios</a>
+  <a href="#contacto"   class="mobile-link font-serif text-3xl italic text-blanco hover:text-dorado transition-colors">Contacto</a>
+  <div class="footer-line w-16 mt-4"></div>
+  <p class="font-sans text-xs tracking-widest uppercase text-piedra">Chihuahua, México</p>
+</div>
+<!-- ============================================================
+     MAIN
+============================================================ -->
+<main id="main">
+  <!-- ──────────────────────────────────────────────
+       HERO
+  ────────────────────────────────────────────── -->
+  <section class="hero-bg grain relative min-h-screen flex flex-col justify-end pb-16 md:pb-24 px-6 md:px-16 overflow-hidden pt-28">
+    <!-- Imagen hero (placeholder SVG interior elegante) -->
+    <div class="hero-img-wrap absolute inset-0 z-0 opacity-20">
+      <img
+        id="hero-img"
+        src="https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=1600&q=80&auto=format&fit=crop"
+        alt="Sala de exhibición — Mueblerama de Chihuahua"
+        class="w-full h-full object-cover"
+        fetchpriority="high"
+        loading="eager"
+      />
+    </div>
+    <!-- Número decorativo -->
+    <span class="absolute top-32 right-8 md:right-16 font-serif text-[120px] md:text-[200px] leading-none text-blanco opacity-[0.03] select-none pointer-events-none" aria-hidden="true">I</span>
+    <!-- Contenido hero -->
+    <div class="relative z-10 max-w-5xl">
+      <div class="reveal flex items-center gap-4 mb-8">
+        <span class="gold-rule"></span>
+        <p class="font-sans text-xs tracking-widest2 uppercase text-dorado">Chihuahua, México — Desde 1985</p>
+      </div>
+      <h1 class="hero-title reveal mb-8" style="animation-delay:0.1s">
+        Espacios que<br />
+        <em>cuentan</em> historias.<br />
+        <span class="text-beige">Muebles que perduran.</span>
+      </h1>
+      <p class="reveal font-sans text-piedra text-base md:text-lg max-w-lg leading-relaxed mb-12" style="animation-delay:0.2s">
+        Diseño con alma. Cada pieza en nuestra colección es el resultado de años de oficio, materiales seleccionados y una filosofía: que tu hogar hable de quien eres.
+      </p>
+      <div class="reveal flex flex-col sm:flex-row gap-4" style="animation-delay:0.3s">
+        <a href="#colecciones" class="btn-dorado"><span>Explorar colecciones</span> <span aria-hidden="true">→</span></a>
+        <a href="#nosotros"    class="btn-claro"><span>Nuestra historia</span></a>
+      </div>
+    </div>
+    <!-- Scroll indicator -->
+    <div class="absolute bottom-8 right-8 md:right-16 z-10 flex flex-col items-center gap-3 animate-float" aria-hidden="true">
+      <span class="font-sans text-[10px] tracking-widest2 uppercase text-piedra [writing-mode:vertical-rl]">Scroll</span>
+      <span class="gold-rule rotate-90 w-16"></span>
+    </div>
+  </section>
+  <!-- ──────────────────────────────────────────────
+       MARQUEE TICKER
+  ────────────────────────────────────────────── -->
+  <div class="border-y border-dorado/20 py-4 overflow-hidden bg-negro" aria-hidden="true">
+    <div class="marquee-track">
+      <!-- duplicado para loop continuo -->
+      <span class="marquee-item"></span>
+    </div>
+  </div>
+  <!-- ──────────────────────────────────────────────
+       ESTADÍSTICAS
+  ────────────────────────────────────────────── -->
+  <section class="bg-negro py-20 px-6 md:px-16 border-b border-white/5">
+    <div class="max-w-6xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-10 md:gap-0 md:divide-x md:divide-white/10">
+
+      <div class="reveal text-center md:pr-8">
+        <p class="stat-number" data-count="38">0</p>
+        <p class="font-sans text-xs tracking-widest uppercase text-piedra mt-2">Años de trayectoria</p>
+      </div>
+      <div class="reveal text-center md:px-8" style="animation-delay:0.1s">
+        <p class="stat-number" data-count="4200">0</p>
+        <p class="font-sans text-xs tracking-widest uppercase text-piedra mt-2">Hogares transformados</p>
+      </div>
+      <div class="reveal text-center md:px-8" style="animation-delay:0.2s">
+        <p class="stat-number" data-count="120">0</p>
+        <p class="font-sans text-xs tracking-widest uppercase text-piedra mt-2">Piezas en catálogo</p>
+      </div>
+      <div class="reveal text-center md:pl-8" style="animation-delay:0.3s">
+        <p class="stat-number">∞</p>
+        <p class="font-sans text-xs tracking-widest uppercase text-piedra mt-2">Garantía de calidad</p>
+      </div>
+    </div>
+  </section>
+  <!-- ──────────────────────────────────────────────
+       COLECCIONES
+  ────────────────────────────────────────────── -->
+  <section id="colecciones" class="bg-negro py-24 px-6 md:px-16">
+    <div class="max-w-6xl mx-auto">
+      <div class="reveal flex items-end justify-between mb-16">
+        <div>
+          <span class="gold-rule mb-4"></span>
+          <h2 class="font-serif text-4xl md:text-6xl font-light text-blanco">
+            Colecciones<br /><em class="text-dorado italic">seleccionadas</em>
+          </h2>
+        </div>
+        <a href="#contacto" class="hidden md:inline-flex btn-dorado text-xs"><span>Ver todo</span> <span aria-hidden="true">↗</span></a>
+      </div>
+      <!-- Grid asimétrico de productos -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5" id="products-grid">
+        <!-- Tarjeta grande -->
+        <article class="product-card reveal md:row-span-2 bg-[#161616] overflow-hidden group cursor-pointer" style="animation-delay:0.05s">
+          <div class="card-img aspect-[4/5] md:h-[540px] overflow-hidden">
+            <img
+              src="https://images.unsplash.com/photo-1567016432779-094069958ea5?w=800&q=80&auto=format&fit=crop"
+              alt="Colección Nocturna — Sofá de cuero premium"
+              class="w-full h-full object-cover"
+              loading="lazy"
+            />
+          </div>
+          <div class="p-7">
+            <span class="gold-rule mb-4"></span>
+            <h3 class="font-serif text-2xl font-light text-blanco mb-2 group-hover:text-dorado transition-colors">Colección Nocturna</h3>
+            <p class="font-sans text-sm text-piedra leading-relaxed">Sofás, sillones y mesas de centro en cuero genuino y maderas oscuras. Para quien vive el lujo en silencio.</p>
+            <div class="mt-5 flex items-center gap-3 text-dorado">
+              <span class="font-sans text-xs tracking-widest uppercase">Explorar</span>
+              <span class="text-sm">→</span>
+            </div>
+          </div>
+        </article>
+        <!-- Tarjeta mediana 1 -->
+        <article class="product-card reveal bg-[#161616] overflow-hidden group cursor-pointer" style="animation-delay:0.12s">
+          <div class="card-img aspect-[16/10] overflow-hidden">
+            <img
+              src="https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=700&q=80&auto=format&fit=crop"
+              alt="Colección Beige — Sala minimalista"
+              class="w-full h-full object-cover"
+              loading="lazy"
+            />
+          </div>
+          <div class="p-6">
+            <span class="gold-rule mb-3"></span>
+            <h3 class="font-serif text-xl font-light text-blanco mb-1 group-hover:text-dorado transition-colors">Calma Beige</h3>
+            <p class="font-sans text-sm text-piedra">Sala completa en tonos cálidos neutros. Equilibrio puro.</p>
+          </div>
+        </article>
+        <!-- Tarjeta mediana 2 -->
+        <article class="product-card reveal bg-[#161616] overflow-hidden group cursor-pointer" style="animation-delay:0.19s">
+          <div class="card-img aspect-[16/10] overflow-hidden">
+            <img
+              src="https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=700&q=80&auto=format&fit=crop"
+              alt="Colección Editorial — Mesa y sillas de comedor"
+              class="w-full h-full object-cover"
+              loading="lazy"
+            />
+          </div>
+          <div class="p-6">
+            <span class="gold-rule mb-3"></span>
+            <h3 class="font-serif text-xl font-light text-blanco mb-1 group-hover:text-dorado transition-colors">Mesa Editorial</h3>
+            <p class="font-sans text-sm text-piedra">Comedor de roble macizo. La conversación empieza en la mesa.</p>
+          </div>
+        </article>
+        <!-- Tarjeta ancha -->
+        <article class="product-card reveal md:col-span-2 bg-[#161616] overflow-hidden group cursor-pointer flex flex-col md:flex-row" style="animation-delay:0.26s">
+          <div class="card-img aspect-video md:aspect-auto md:w-1/2 overflow-hidden">
+            <img
+              src="https://images.unsplash.com/photo-1594026112284-02bb6f3352fe?w=700&q=80&auto=format&fit=crop"
+              alt="Colección Dormitorio — Cama King minimalista"
+              class="w-full h-full object-cover"
+              loading="lazy"
+            />
+          </div>
+          <div class="p-7 flex flex-col justify-center md:w-1/2">
+            <span class="gold-rule mb-4"></span>
+            <h3 class="font-serif text-2xl font-light text-blanco mb-3 group-hover:text-dorado transition-colors">Suite Privée</h3>
+            <p class="font-sans text-sm text-piedra leading-relaxed mb-5">Recámaras completas. Desde la cama hasta los detalles más finos. Un ritual de descanso convertido en diseño.</p>
+            <div class="flex items-center gap-3 text-dorado">
+              <span class="font-sans text-xs tracking-widest uppercase">Explorar suite</span>
+              <span class="text-sm">→</span>
+            </div>
+          </div>
+        </article>
+      </div><!-- /grid -->
+    </div>
+  </section>
+  <!-- ──────────────────────────────────────────────
+       NOSOTROS — sección editorial
+  ────────────────────────────────────────────── -->
+  <section id="nosotros" class="relative bg-[#0a0a0a] py-28 px-6 md:px-16 overflow-hidden">
+    <!-- Número decorativo de fondo -->
+    <span class="absolute right-0 top-0 font-serif text-[18rem] leading-none text-blanco opacity-[0.025] select-none pointer-events-none" aria-hidden="true">85</span>
+    <div class="max-w-6xl mx-auto grid md:grid-cols-2 gap-16 items-center">
+      <!-- Imagen editorial -->
+      <div class="reveal relative">
+        <div class="aspect-[3/4] overflow-hidden">
+          <img
+            src="https://images.unsplash.com/photo-1618220179428-22790b461013?w=700&q=80&auto=format&fit=crop"
+            alt="Artesano trabajando en Mueblerama"
+            class="w-full h-full object-cover"
+            loading="lazy"
+          />
+        </div>
+        <!-- Texto superpuesto -->
+        <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-negro to-transparent p-8">
+          <p class="font-serif italic text-lg text-blanco opacity-80">"El mueble perfecto no llama la atención. La merece."</p>
+        </div>
+        <!-- Marco dorado decorativo -->
+        <div class="absolute -top-4 -right-4 w-24 h-24 border border-dorado/30 pointer-events-none"></div>
+      </div>
+      <!-- Texto -->
+      <div>
+        <div class="reveal flex items-center gap-4 mb-8">
+          <span class="gold-rule"></span>
+          <p class="font-sans text-xs tracking-widest uppercase text-dorado">Nuestra historia</p>
+        </div>
+        <h2 class="reveal font-serif text-4xl md:text-5xl font-light text-blanco leading-tight mb-8">
+          Cuatro décadas<br />creando espacios<br /><em class="text-dorado">que perduran</em>
+        </h2>
+        <div class="reveal space-y-5 font-sans text-piedra text-base leading-relaxed" style="animation-delay:0.1s">
+          <p>Desde 1985, Mueblerama de Chihuahua ha sido el referente del diseño de interiores en el norte de México. Comenzamos como un taller familiar con una sola convicción: que los muebles de calidad no deberían ser un privilegio.</p>
+          <p>Hoy, con más de cuatro décadas de oficio, seguimos seleccionando cada pieza con la misma atención de siempre. Trabajamos con maderas certificadas, telas premium y proveedores que comparten nuestra filosofía del tiempo bien invertido.</p>
+          <p class="text-beige">Lo que vendemos no es mobiliario. Es el escenario donde tu vida ocurre.</p>
+        </div>
+        <div class="reveal mt-10 grid grid-cols-2 gap-6" style="animation-delay:0.2s">
+          <div>
+            <p class="font-serif text-3xl text-dorado mb-1">100%</p>
+            <p class="font-sans text-xs uppercase tracking-widest text-piedra">Materiales certificados</p>
+          </div>
+          <div>
+            <p class="font-serif text-3xl text-dorado mb-1">5 años</p>
+            <p class="font-sans text-xs uppercase tracking-widest text-piedra">Garantía en estructura</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <!-- ──────────────────────────────────────────────
+       PROCESO — 3 pasos
+  ────────────────────────────────────────────── -->
+  <section class="bg-negro py-24 px-6 md:px-16 border-t border-white/5">
+    <div class="max-w-6xl mx-auto">
+      <div class="reveal text-center mb-16">
+        <span class="gold-rule mx-auto mb-4"></span>
+        <h2 class="font-serif text-4xl md:text-5xl font-light text-blanco">
+          Así <em class="text-dorado italic">trabajamos</em>
+        </h2>
+      </div>
+      <div class="grid md:grid-cols-3 gap-10">
+        <div class="reveal text-center" style="animation-delay:0.05s">
+          <div class="w-14 h-14 border border-dorado/40 rounded-full flex items-center justify-center mx-auto mb-6">
+            <span class="font-serif text-dorado text-xl">I</span>
+          </div>
+          <h3 class="font-serif text-2xl text-blanco mb-3">Escuchamos</h3>
+          <p class="font-sans text-sm text-piedra leading-relaxed">Cada proyecto comienza con una conversación. Entendemos tu espacio, tu gusto y cómo vives antes de proponer algo.</p>
+        </div>
+        <div class="reveal text-center relative" style="animation-delay:0.12s">
+          <!-- Línea conectora desktop -->
+          <div class="hidden md:block absolute top-7 left-0 w-full h-px bg-gradient-to-r from-transparent via-dorado/20 to-transparent" aria-hidden="true"></div>
+          <div class="w-14 h-14 border border-dorado/40 rounded-full flex items-center justify-center mx-auto mb-6 bg-negro relative">
+            <span class="font-serif text-dorado text-xl">II</span>
+          </div>
+          <h3 class="font-serif text-2xl text-blanco mb-3">Seleccionamos</h3>
+          <p class="font-sans text-sm text-piedra leading-relaxed">Curación honesta. Te mostramos las piezas que realmente encajan — no las más caras, sino las más adecuadas para ti.</p>
+        </div>
+        <div class="reveal text-center" style="animation-delay:0.19s">
+          <div class="w-14 h-14 border border-dorado/40 rounded-full flex items-center justify-center mx-auto mb-6">
+            <span class="font-serif text-dorado text-xl">III</span>
+          </div>
+          <h3 class="font-serif text-2xl text-blanco mb-3">Entregamos</h3>
+          <p class="font-sans text-sm text-piedra leading-relaxed">Instalación incluida, en tiempo y forma. No descansamos hasta que cada pieza esté donde debe estar.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+  <!-- ──────────────────────────────────────────────
+       TESTIMONIOS
+  ────────────────────────────────────────────── -->
+  <section id="testimonios" class="bg-[#0a0a0a] py-24 px-6 md:px-16 border-t border-white/5">
+    <div class="max-w-6xl mx-auto">
+      <div class="reveal flex items-center gap-4 mb-16">
+        <span class="gold-rule"></span>
+        <h2 class="font-serif text-4xl md:text-5xl font-light text-blanco">Lo que dicen<br /><em class="text-dorado italic">nuestros clientes</em></h2>
+      </div>
+      <div class="grid md:grid-cols-3 gap-8" id="testimonials-grid">
+        <blockquote class="testimonial-card reveal pl-7 py-2" style="animation-delay:0.05s">
+          <p class="font-serif text-lg italic text-blanco leading-relaxed mb-6">"Buscamos muebles para toda la casa. El asesor nos guió sin presión, con criterio. El resultado superó todo lo que imaginamos."</p>
+          <footer>
+            <p class="font-sans text-sm font-medium text-dorado">— Valeria R.</p>
+            <p class="font-sans text-xs text-piedra mt-1">Arquitecta · Chihuahua</p>
+          </footer>
+        </blockquote>
+        <blockquote class="testimonial-card reveal pl-7 py-2" style="animation-delay:0.12s">
+          <p class="font-serif text-lg italic text-blanco leading-relaxed mb-6">"Treinta años comprando aquí. La calidad no ha cambiado. La atención tampoco. Eso ya no existe en muchos lados."</p>
+          <footer>
+            <p class="font-sans text-sm font-medium text-dorado">— Don Ernesto M.</p>
+            <p class="font-sans text-xs text-piedra mt-1">Cliente desde 1994</p>
+          </footer>
+        </blockquote>
+        <blockquote class="testimonial-card reveal pl-7 py-2" style="animation-delay:0.19s">
+          <p class="font-serif text-lg italic text-blanco leading-relaxed mb-6">"Me ayudaron a amueblar mi departamento con un presupuesto específico. No cedieron en calidad ni en estilo. Increíble."</p>
+          <footer>
+            <p class="font-sans text-sm font-medium text-dorado">— Sofía L.</p>
+            <p class="font-sans text-xs text-piedra mt-1">Diseñadora · 29 años</p>
+          </footer>
+        </blockquote>
+      </div>
+    </div>
+  </section>
+  <!-- ──────────────────────────────────────────────
+       CTA BANNER
+  ────────────────────────────────────────────── -->
+  <section class="relative py-32 px-6 md:px-16 overflow-hidden" style="background: radial-gradient(ellipse 80% 60% at 50% 50%, rgba(194,165,114,0.1) 0%, #0F0F0F 70%);">
+
+    <div class="max-w-4xl mx-auto text-center">
+      <div class="reveal">
+        <span class="gold-rule mx-auto mb-6"></span>
+        <h2 class="font-serif text-4xl md:text-6xl font-light text-blanco mb-6">
+          Tu hogar está a<br /><em class="text-dorado italic">una visita</em> de distancia
+        </h2>
+        <p class="font-sans text-piedra text-base max-w-xl mx-auto mb-10">
+          Visítanos en nuestra sala de exhibición o escríbenos. Nuestro equipo está listo para ayudarte a crear el espacio que siempre imaginaste.
+        </p>
+        <div class="flex flex-col sm:flex-row gap-4 justify-center">
+          <a href="#contacto" class="btn-dorado"><span>Visitar showroom</span> <span aria-hidden="true">→</span></a>
+          <a href="https://wa.me/526141234567" class="btn-claro" target="_blank" rel="noopener"><span>Escribir por WhatsApp</span></a>
+        </div>
+      </div>
+    </div>
+  </section>
+  <!-- ──────────────────────────────────────────────
+       CONTACTO
+  ────────────────────────────────────────────── -->
+  <section id="contacto" class="bg-[#0a0a0a] py-24 px-6 md:px-16 border-t border-white/5">
+    <div class="max-w-6xl mx-auto grid md:grid-cols-2 gap-16">
+      <!-- Info contacto -->
+      <div>
+        <div class="reveal flex items-center gap-4 mb-10">
+          <span class="gold-rule"></span>
+          <h2 class="font-serif text-4xl font-light text-blanco">Encuéntranos</h2>
+        </div>
+        <div class="reveal space-y-8" style="animation-delay:0.1s">
+          <div>
+            <p class="font-sans text-xs tracking-widest uppercase text-dorado mb-2">Showroom</p>
+            <p class="font-sans text-blanco">Av. División del Norte 2456<br />Col. Centro, Chihuahua, Chih.<br />C.P. 31000</p>
+          </div>
+          <div>
+            <p class="font-sans text-xs tracking-widest uppercase text-dorado mb-2">Horarios</p>
+            <p class="font-sans text-blanco">Lunes – Sábado: 10:00 – 19:00<br />Domingo: 11:00 – 16:00</p>
+          </div>
+          <div>
+            <p class="font-sans text-xs tracking-widest uppercase text-dorado mb-2">Contacto directo</p>
+            <p class="font-sans text-blanco">(614) 123 – 4567<br />hola@mueblerama.com.mx</p>
+          </div>
+        </div>
+        <!-- Redes sociales -->
+        <div class="reveal mt-10 flex gap-6" style="animation-delay:0.2s">
+          <a href="#" class="font-sans text-xs tracking-widest uppercase text-piedra hover:text-dorado transition-colors" aria-label="Instagram de Mueblerama">Instagram</a>
+          <a href="#" class="font-sans text-xs tracking-widest uppercase text-piedra hover:text-dorado transition-colors" aria-label="Facebook de Mueblerama">Facebook</a>
+          <a href="#" class="font-sans text-xs tracking-widest uppercase text-piedra hover:text-dorado transition-colors" aria-label="Pinterest de Mueblerama">Pinterest</a>
+        </div>
+      </div>
+      <!-- Formulario -->
+      <div class="reveal" style="animation-delay:0.15s">
+        <h3 class="font-serif text-2xl font-light text-blanco mb-8">¿Hablamos de tu proyecto?</h3>
+        <div class="space-y-5" id="contact-form">
+          <div>
+            <label for="nombre" class="block font-sans text-xs tracking-widest uppercase text-piedra mb-2">Nombre</label>
+            <input
+              type="text" id="nombre" name="nombre"
+              placeholder="Tu nombre completo"
+              class="w-full bg-transparent border border-white/15 focus:border-dorado text-blanco font-sans text-sm px-4 py-3 outline-none transition-colors placeholder:text-piedra/50"
+            />
+          </div>
+          <div>
+            <label for="email" class="block font-sans text-xs tracking-widest uppercase text-piedra mb-2">Correo</label>
+            <input
+              type="email" id="email" name="email"
+              placeholder="tu@correo.com"
+              class="w-full bg-transparent border border-white/15 focus:border-dorado text-blanco font-sans text-sm px-4 py-3 outline-none transition-colors placeholder:text-piedra/50"
+            />
+          </div>
+          <div>
+            <label for="mensaje" class="block font-sans text-xs tracking-widest uppercase text-piedra mb-2">Mensaje</label>
+            <textarea
+              id="mensaje" name="mensaje" rows="4"
+              placeholder="Cuéntanos sobre tu proyecto o visita..."
+              class="w-full bg-transparent border border-white/15 focus:border-dorado text-blanco font-sans text-sm px-4 py-3 outline-none transition-colors placeholder:text-piedra/50 resize-none"
+            ></textarea>
+          </div>
+          <button
+            type="button"
+            id="submit-btn"
+            class="btn-dorado w-full justify-center mt-4 text-xs"
+          ><span>Enviar mensaje</span> <span aria-hidden="true">→</span></button>
+          <p id="form-feedback" class="font-sans text-sm text-dorado text-center hidden"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main><!-- /main -->
+<!-- ============================================================
+     FOOTER
+============================================================ -->
+<footer class="bg-negro border-t border-white/5 py-12 px-6 md:px-16">
+  <div class="max-w-6xl mx-auto">
+    <div class="footer-line mb-10"></div>
+    <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+      <div>
+        <p class="font-serif text-xl tracking-widest text-blanco">MUEBLERAMA</p>
+        <p class="font-sans text-xs text-piedra mt-1 tracking-widest uppercase">de Chihuahua</p>
+      </div>
+      <p class="font-sans text-xs text-piedra">
+        © 2025 Mueblerama de Chihuahua. Todos los derechos reservados.
+      </p>
+      <div class="flex gap-6">
+        <a href="#" class="font-sans text-xs text-piedra hover:text-dorado transition-colors tracking-widest uppercase">Aviso de privacidad</a>
+        <a href="#" class="font-sans text-xs text-piedra hover:text-dorado transition-colors tracking-widest uppercase">Términos</a>
+      </div>
+    </div>
+  </div>
+</footer>
+<!-- ============================================================
+     CHAT WIDGET
+============================================================ -->
+<!-- Botón flotante -->
+<button id="chat-bubble" aria-label="Abrir chat de asesoría">
+  <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+    <path d="M20 2H4C2.9 2 2 2.9 2 4v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-2 12H6v-2h12v2zm0-3H6V9h12v2zm0-3H6V6h12v2z"/>
+  </svg>
+  <span class="chat-badge" id="chat-badge" aria-hidden="true">1</span>
+</button>
+
+<!-- Panel de chat -->
+<div id="chat-panel" role="dialog" aria-label="Chat de asesoría" aria-hidden="true">
+  <!-- Header -->
+  <div class="chat-header">
+    <div class="chat-avatar">M</div>
+    <div class="chat-header-text">
+      <p>Asesor Mueblerama</p>
+      <p id="chat-status-text">En línea · responde al momento</p>
+    </div>
+    <div class="chat-status-dot" id="chat-status-dot"></div>
+  </div>
+  <!-- Mensajes -->
+  <div class="chat-messages" id="chat-messages">
+    <!-- mensaje de bienvenida -->
+    <div class="chat-msg admin">
+      ¡Hola! 👋 Bienvenido a Mueblerama. ¿En qué puedo ayudarte hoy?
+      <div class="msg-time">Ahora</div>
+    </div>
+  </div>
+  <!-- Input -->
+  <div class="chat-footer">
+    <input
+      type="text"
+      id="chat-input"
+      placeholder="Escribe tu mensaje..."
+      maxlength="500"
+      autocomplete="off"
+    />
+    <button class="chat-send-btn" id="chat-send" aria-label="Enviar mensaje">
+      <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+    </button>
+  </div>
+</div>
+
+<!-- ============================================================
+     MAIN.JS (inline — vanilla JS puro)
+============================================================ -->
+<script>
+(function () {
+  "use strict";
+  /* ── Helpers ── */
+  var $ = function(sel, scope) { return (scope || document).querySelector(sel); };
+  var $$ = function(sel, scope) { return Array.from((scope || document).querySelectorAll(sel)); };
+  function safe(fn, name) {
+    try { fn(); } catch(e) { console.warn("[" + name + "]", e.message); }
+  }
+  /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+     1. SPLASH — ocultar tras 2.4s + safety 5s
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+  function initSplash() {
+    var splash = $('#splash');
+    if (!splash) return;
+    function hideSplash() {
+      splash.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+    document.body.style.overflow = 'hidden';
+    setTimeout(hideSplash, 2400);
+    // Safety net
+    setTimeout(hideSplash, 5000);
+  }
+  /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+     2. CURSOR personalizado (solo desktop)
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+  function initCursor() {
+    var finePointer = matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (!finePointer) return;
+    var dot  = $('#cursor');
+    var ring = $('#cursor-ring');
+    if (!dot || !ring) return;
+    var mx = 0, my = 0, rx = 0, ry = 0;
+    document.addEventListener('mousemove', function(e) {
+      mx = e.clientX; my = e.clientY;
+      dot.style.left  = mx + 'px';
+      dot.style.top   = my + 'px';
+    });
+    // Ring sigue con lag
+    (function lerpRing() {
+      rx += (mx - rx) * 0.12;
+      ry += (my - ry) * 0.12;
+      ring.style.left = rx + 'px';
+      ring.style.top  = ry + 'px';
+      requestAnimationFrame(lerpRing);
+    })();
+    // Hover sobre interactivos
+    $$('a, button').forEach(function(el) {
+      el.addEventListener('mouseenter', function() {
+        dot.style.width  = '20px';
+        dot.style.height = '20px';
+        ring.style.opacity = '0';
+      });
+      el.addEventListener('mouseleave', function() {
+        dot.style.width  = '10px';
+        dot.style.height = '10px';
+        ring.style.opacity = '1';
+      });
+    });
+  }
+  /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+     3. NAV — cambio al hacer scroll
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+  function initNav() {
+    var nav = $('#nav');
+    if (!nav) return;
+    window.addEventListener('scroll', function() {
+      if (window.scrollY > 60) {
+        nav.style.background = 'rgba(15,15,15,0.95)';
+        nav.style.paddingTop = '12px';
+        nav.style.paddingBottom = '12px';
+      } else {
+        nav.style.background = 'rgba(15,15,15,0.72)';
+        nav.style.paddingTop = '20px';
+        nav.style.paddingBottom = '20px';
+      }
+    }, { passive: true });
+  }
+  /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+     4. MENÚ MÓVIL
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+  function initMobileMenu() {
+    var btn    = $('#menu-btn');
+    var menu   = $('#mobile-menu');
+    var bar1   = $('#bar1');
+    var bar2   = $('#bar2');
+    var bar3   = $('#bar3');
+    var links  = $$('.mobile-link');
+    if (!btn || !menu) return;
+    var open = false;
+    function toggle() {
+      open = !open;
+      menu.setAttribute('aria-hidden', String(!open));
+      btn.setAttribute('aria-expanded', String(open));
+      if (open) {
+        menu.style.transform = 'translateX(0)';
+        document.body.style.overflow = 'hidden';
+        bar1.style.transform = 'rotate(45deg) translateY(8px)';
+        bar2.style.opacity = '0';
+        bar3.style.transform = 'rotate(-45deg) translateY(-8px)';
+      } else {
+        menu.style.transform = 'translateX(100%)';
+        document.body.style.overflow = '';
+        bar1.style.transform = '';
+        bar2.style.opacity = '1';
+        bar3.style.transform = '';
+      }
+    }
+    btn.addEventListener('click', toggle);
+    links.forEach(function(l) { l.addEventListener('click', function() { if (open) toggle(); }); });
+  }
+  /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+     5. REVEAL SCROLL — IntersectionObserver
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+  function initReveals() {
+    var items = $$('.reveal');
+    if (!items.length) return;
+    // Safety: mostrar todo tras 6s
+    var safetyTimer = setTimeout(function() {
+      items.forEach(function(el) { el.classList.add('is-visible'); });
+    }, 6000);
+    var io = new IntersectionObserver(function(entries) {
+      entries.forEach(function(entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.04, rootMargin: '0px 0px -40px 0px' });
+    items.forEach(function(el) { io.observe(el); });
+    // Si no hay scroll (página corta o ya visible) limpiamos safety
+    setTimeout(function() { clearTimeout(safetyTimer); }, 6100);
+  }
+  /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+     6. COUNT-UP ANIMADO en estadísticas
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+  function initCountUp() {
+    var counters = $$('[data-count]');
+    if (!counters.length) return;
+    var io = new IntersectionObserver(function(entries) {
+      entries.forEach(function(entry) {
+        if (!entry.isIntersecting) return;
+        var el     = entry.target;
+        var target = parseInt(el.getAttribute('data-count'), 10);
+        var dur    = 2000;
+        var start  = null;
+        function step(ts) {
+          if (!start) start = ts;
+          var progress = Math.min((ts - start) / dur, 1);
+          var ease = 1 - Math.pow(1 - progress, 3); // ease-out cubic
+          var current = Math.round(ease * target);
+          el.textContent = current.toLocaleString('es-MX');
+          if (progress < 1) requestAnimationFrame(step);
+          else el.textContent = target.toLocaleString('es-MX');
+        }
+        requestAnimationFrame(step);
+        io.unobserve(el);
+      });
+    }, { threshold: 0.5 });
+    counters.forEach(function(el) { io.observe(el); });
+  }
+  /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+     7. MARQUEE — ticker de texto
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+  function initMarquee() {
+    var track = $('.marquee-track');
+    if (!track) return;
+    var items = [
+      'Calidad que se siente',
+      '✦',
+      'Diseño atemporal',
+      '✦',
+      'Mueblerama de Chihuahua',
+      '✦',
+      'Desde 1985',
+      '✦',
+      'Espacios que perduran',
+      '✦',
+      'Lujo con propósito',
+      '✦',
+    ];
+    var html = items.map(function(t) {
+      return '<span class="inline-block px-6 font-sans text-xs tracking-widest uppercase text-piedra whitespace-nowrap">' + t + '</span>';
+    }).join('');
+    // duplicar para loop continuo
+    track.innerHTML = html + html;
+  }
+  /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+     8. PARALLAX hero imagen (suave, solo desktop)
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+  function initHeroParallax() {
+    var img = $('#hero-img');
+    if (!img) return;
+    var finePointer = matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (!finePointer) return; // no en móvil
+    window.addEventListener('scroll', function() {
+      var scrolled = window.scrollY;
+      var rate = scrolled * 0.3;
+      img.style.transform = 'scale(1.12) translateY(' + rate + 'px)';
+    }, { passive: true });
+  }
+  /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+     9. GSAP animaciones avanzadas (si disponible)
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+  function initGSAP() {
+    if (!window.gsap || !window.ScrollTrigger) return;
+    gsap.registerPlugin(ScrollTrigger);
+    // Parallax sutil en cards de colección
+    $$('.product-card').forEach(function(card) {
+      gsap.to(card.querySelector('img'), {
+        yPercent: -8,
+        ease: 'none',
+        scrollTrigger: {
+          trigger: card,
+          start: 'top bottom',
+          end: 'bottom top',
+          scrub: true,
+        }
+      });
+    });
+    // Línea dorada del hero crece al cargar
+    gsap.from('.hero-bg .gold-rule', {
+      scaleX: 0,
+      transformOrigin: 'left',
+      duration: 1.4,
+      delay: 2.8,
+      ease: 'expo.out',
+    });
+  }
+  /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+     10. FORMULARIO — POST al API
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+  function initForm() {
+    var btn      = $('#submit-btn');
+    var feedback = $('#form-feedback');
+    var nombre   = $('#nombre');
+    var email    = $('#email');
+    var mensaje  = $('#mensaje');
+    if (!btn) return;
+    btn.addEventListener('click', function() {
+      var n = nombre ? nombre.value.trim() : '';
+      var e = email  ? email.value.trim()  : '';
+      var m = mensaje? mensaje.value.trim(): '';
+      if (!n || !e || !m) {
+        showFeedback(feedback, 'Por favor, completa todos los campos.');
+        return;
+      }
+      if (!/\S+@\S+\.\S+/.test(e)) {
+        showFeedback(feedback, 'Ingresa un correo válido.');
+        return;
+      }
+      btn.innerHTML = '<span>Enviando...</span>';
+      btn.disabled = true;
+      fetch('/api/contacto', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nombre: n, email: e, mensaje: m }),
+      })
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (data.ok) {
+          showFeedback(feedback, 'Mensaje recibido. Te contactamos pronto. ✦');
+          if (nombre)  nombre.value  = '';
+          if (email)   email.value   = '';
+          if (mensaje) mensaje.value = '';
+          btn.innerHTML = '<span>Enviado ✦</span>';
+          setTimeout(function() {
+            btn.innerHTML = '<span>Enviar mensaje</span> <span>→</span>';
+            btn.disabled = false;
+          }, 4000);
+        } else {
+          showFeedback(feedback, data.error || 'Error al enviar.');
+          btn.innerHTML = '<span>Enviar mensaje</span> <span>→</span>';
+          btn.disabled = false;
+        }
+      })
+      .catch(function() {
+        showFeedback(feedback, 'Sin conexión con el servidor.');
+        btn.innerHTML = '<span>Enviar mensaje</span> <span>→</span>';
+        btn.disabled = false;
+      });
+    });
+  }
+  function showFeedback(el, msg) {
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.remove('hidden');
+  }
+
+  /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+     11. CHAT EN TIEMPO REAL — Socket.io
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+  function initChat() {
+    // Solo si socket.io está disponible (servidor corriendo)
+    if (typeof io === 'undefined') return;
+
+    var bubble    = $('#chat-bubble');
+    var panel     = $('#chat-panel');
+    var messages  = $('#chat-messages');
+    var input     = $('#chat-input');
+    var sendBtn   = $('#chat-send');
+    var badge     = $('#chat-badge');
+    var statusTxt = $('#chat-status-text');
+    var statusDot = $('#chat-status-dot');
+    if (!bubble || !panel) return;
+
+    var isOpen      = false;
+    var unreadCount = 0;
+    var sesionId    = localStorage.getItem('mueblerama_sesion') || null;
+
+    // Conexión socket
+    var socket = io();
+
+    // Unirse al chat
+    socket.emit('chat:join', { sesionId: sesionId, nombre: 'Visitante' });
+
+    // Recibir sesionId asignado vía historial
+    socket.on('chat:historial', function(data) {
+      sesionId = data.sesionId;
+      localStorage.setItem('mueblerama_sesion', sesionId);
+      // Renderizar historial (excepto el welcome msg ya en DOM)
+      if (data.mensajes && data.mensajes.length > 0) {
+        // Limpiar welcome default
+        messages.innerHTML = '';
+        data.mensajes.forEach(function(m) { appendMsg(m.de, m.texto, m.creado_en); });
+      }
+      scrollBottom();
+    });
+
+    // Recibir mensaje en tiempo real
+    socket.on('chat:msg', function(msg) {
+      appendMsg(msg.de, msg.texto, msg.creado_en);
+      scrollBottom();
+      if (!isOpen && msg.de === 'admin') {
+        unreadCount++;
+        badge.textContent = unreadCount;
+        badge.classList.add('visible');
+        // Animación burbuja
+        bubble.style.animation = 'float 0.5s ease-in-out 3';
+      }
+    });
+
+    /* ── Toggle panel ── */
+    bubble.addEventListener('click', function() {
+      isOpen = !isOpen;
+      panel.classList.toggle('open', isOpen);
+      panel.setAttribute('aria-hidden', String(!isOpen));
+      if (isOpen) {
+        unreadCount = 0;
+        badge.classList.remove('visible');
+        input.focus();
+        scrollBottom();
+      }
+    });
+
+    /* ── Enviar mensaje ── */
+    function sendMsg() {
+      var txt = input.value.trim();
+      if (!txt || !sesionId) return;
+      socket.emit('chat:msg', { sesionId: sesionId, texto: txt });
+      input.value = '';
+    }
+    sendBtn.addEventListener('click', sendMsg);
+    input.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg(); }
+    });
+
+    /* ── Helpers ── */
+    function appendMsg(de, texto, hora) {
+      var div = document.createElement('div');
+      div.className = 'chat-msg ' + de;
+      var time = hora ? hora : new Date().toLocaleTimeString('es-MX', { hour:'2-digit', minute:'2-digit' });
+      div.innerHTML = escHtml(texto) + '<div class="msg-time">' + time + '</div>';
+      messages.appendChild(div);
+    }
+    function scrollBottom() {
+      setTimeout(function() { messages.scrollTop = messages.scrollHeight; }, 50);
+    }
+    function escHtml(s) {
+      return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+  }
+  /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+     BOOT
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+  function boot() {
+    safe(initSplash,       'initSplash');
+    safe(initCursor,       'initCursor');
+    safe(initNav,          'initNav');
+    safe(initMobileMenu,   'initMobileMenu');
+    safe(initMarquee,      'initMarquee');
+    safe(initReveals,      'initReveals');
+    safe(initCountUp,      'initCountUp');
+    safe(initHeroParallax, 'initHeroParallax');
+    safe(initForm,         'initForm');
+    safe(initChat,         'initChat');
+    // GSAP — esperar a que carguen los scripts defer
+    var gsapRetries = 0;
+    var gsapCheck = setInterval(function() {
+      gsapRetries++;
+      if (window.gsap && window.ScrollTrigger) {
+        clearInterval(gsapCheck);
+        safe(initGSAP, 'initGSAP');
+      }
+      if (gsapRetries > 30) clearInterval(gsapCheck);
+    }, 200);
+    document.documentElement.classList.add('is-ready');
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();
+</script>
+</body>
+</html>
